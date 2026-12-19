@@ -4,9 +4,9 @@
 const ROLES = { entrenador: 'Preparador físico', cliente: 'Deportista' };
 const nubeLista = () => Boolean(SUPABASE_URL && SUPABASE_KEY);
 
-async function supabase(ruta, cuerpo, token) {
+async function supabase(ruta, cuerpo, token, metodo = 'POST') {
   const r = await fetch(`${SUPABASE_URL}/auth/v1/${ruta}`, {
-    method: 'POST',
+    method: metodo,
     headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
     body: JSON.stringify(cuerpo || {})
   });
@@ -20,7 +20,12 @@ const ERRORES = {
   email_not_confirmed: 'Falta confirmar tu correo. Revisa tu bandeja de entrada.',
   user_already_exists: 'Ya existe una cuenta con ese correo.',
   weak_password: 'La contraseña es muy débil.',
-  over_email_send_rate_limit: 'Se enviaron demasiados correos. Intenta más tarde.'
+  over_email_send_rate_limit: 'Se enviaron demasiados correos. Intenta más tarde.',
+  over_request_rate_limit: 'Demasiados intentos. Intenta más tarde.',
+  same_password: 'Elige una contraseña distinta a la anterior.',
+  bad_jwt: 'El enlace venció. Pide otro.',
+  session_not_found: 'El enlace venció. Pide otro.',
+  validation_failed: 'Escribe un correo válido.'
 };
 const mensajeError = e => e instanceof TypeError ? 'Sin conexión. Revisa tu internet.' : ERRORES[e.message] || 'No se pudo completar. Intenta de nuevo.';
 

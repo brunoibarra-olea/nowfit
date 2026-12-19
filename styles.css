@@ -104,7 +104,8 @@ h2{font-size:23px;letter-spacing:.01em}
 .campo{display:block;margin:8px 0}.campo span{display:block;color:var(--mut);font-size:12px;margin-bottom:4px}
 .campo input{width:100%;min-width:0;min-height:44px;border:0;border-radius:12px;background:rgb(var(--velo)/5.9%);padding:8px 12px}
 .cuatro{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.cuatro input{text-align:center;padding:8px 4px}
-.aviso{color:var(--alerta);font-size:13px}.aviso:empty{display:none}
+.aviso{color:var(--alerta);font-size:13px}.aviso:empty{display:none}.aviso.bien{color:var(--ac-tx)}
+.enlace{width:100%;min-height:44px;margin-top:4px;background:none;border:0;box-shadow:none;color:var(--azul);font-weight:600;font-size:15px}
 .acciones{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
 .video{margin:8px 0}.video a{display:inline-block;color:var(--azul);font-size:13px;padding:6px 0}
 .video iframe,.previa{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:14px}

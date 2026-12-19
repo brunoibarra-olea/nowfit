@@ -44,10 +44,11 @@ function tarjetaSesion(s, botones = '') {
 /* ---------- preparador ---------- */
 // quien se conectó con tu código
 function misClientes() {
+  if (usuario && !usuario.local) return nube.clientes || [];
   return nube.cliente ? [{ id: 'real', nombre: nube.cliente.nombre, verRegistros: nube.cliente.verRegistros, rutina: nube.rutina, registros: nube.registros }] : [];
 }
 const clienteActual = () => misClientes().find(c => c.id === clienteSel);
-const rutinaCliente = () => nube.rutina;
+const rutinaCliente = () => usuario.local ? nube.rutina : clienteActual().rutina;
 
 function pantallaClientes() {
   const lista = misClientes();
@@ -65,6 +66,7 @@ function pantallaClientes() {
 
 function pantallaCliente() {
   const c = clienteActual();
+  if (!c) return volver('Persona', 'clientes');
   const semana = deLaSemana(c.registros);
   const kg = Math.round(semana.reduce((t, s) => t + volumenDe(s), 0)), cardio = semana.reduce((t, s) => t + cardioDe(s), 0);
   const dias = c.rutina?.dias || [];

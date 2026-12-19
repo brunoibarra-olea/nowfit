@@ -5,6 +5,14 @@ const $ = s => document.querySelector(s);
 let usuario = null;
 try { usuario = JSON.parse(localStorage.getItem('gym2.usuario')); } catch {}
 if (usuario?.prueba) usuario = null;
+// el enlace de «Olvidé mi contraseña» trae una sesión temporal tras el #; se usa una vez y se borra de la dirección
+let recuperacion = null, avisoInicial = '';
+{
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('type') === 'recovery' && h.get('access_token')) recuperacion = { token: h.get('access_token'), refresco: h.get('refresh_token') || '' };
+  else if (h.get('error_code')) avisoInicial = 'El enlace venció. Pide otro.';
+  if (recuperacion || avisoInicial) { history.replaceState(null, '', location.pathname + location.search); usuario = null; }
+}
 const prefijo = () => 'gym2.' + (usuario ? usuario.id + '.' : '');
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(prefijo() + k)) ?? d; } catch { return d; } };
 const save = (k, v) => {
@@ -24,9 +32,14 @@ function cargarDatos() {
   vista = !usuario ? 'acceso' : actual ? 'sesion' : 'inicio';
 }
 cargarDatos();
+if (recuperacion) modo = 'nueva'; else if (avisoInicial) modo = 'olvido';
 // el editor sirve para la rutina propia o para la que el preparador arma a su cliente
 const R = () => destino === 'cliente' ? rutinaCliente() : rutina;
-const guardarRutina = () => destino === 'cliente' ? guardarNube(nube) : save('rutina', rutina);
+const guardarRutina = () => {
+  if (destino !== 'cliente') { save('rutina', rutina); return rutinaPropiaCambiada(); }
+  if (usuario.local) return guardarNube(nube);
+  rutinaDePersonaCambiada(clienteActual());
+};
 const fecha = t => new Date(t).toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' });
 const texto = s => s.filter(x => x.ok).map(x => `${kilos(x.kg || '–')} kg × ${x.reps || '–'}`).join(' · ');
 const clave = e => (e.tipo === 'cardio' ? 'cardio:' : '') + e.nombre.trim().toLowerCase();
@@ -112,13 +125,12 @@ function fichaEjercicio(e, i, total) {
   </section>`;
 }
 
-const asignada = () => usuario.local && usuario.rol === 'cliente' && nube.cliente ? nube.rutina : null;
+const asignada = () => usuario.rol === 'cliente' && nube.cliente ? nube.rutina : null;
 const conNombre = d => d.ejercicios.filter(e => e.nombre.trim());
 const listaDias = (r, src) => r.dias.map((d, i) => {
   const u = historial.find(s => s.diaId === d.id);
   return `<button class="dia" data-a="dia" data-src="${src}" data-i="${i}"><i>${i + 1}</i><span><b>${esc(d.nombre || 'Sin nombre')}</b><span class="mut">${plural(conNombre(d).length, 'ejercicio', 'ejercicios')} · ${u ? 'último ' + fecha(u.inicio) : 'sin registros'}</span></span></button>`;
 }).join('');
-const soloLocal = '<p class="mut">Disponible cuando activemos las cuentas en la nube.</p>';
 const casillaRegistros = marcada => `<label class="cardio"><input type="checkbox" id="ver-registros" ${marcada ? 'checked' : ''}>
   <span>Permitir que vea mis kg, reps y comentarios de su rutina</span></label>`;
 
@@ -169,20 +181,28 @@ const SPLITS = ['Push', 'Pull', 'Piernas', 'Cardio'];
 
 /* ---------- vistas ---------- */
 const vistas = {
-  acceso: () => `<div class="acceso"><div class="portada">${logo()}</div><h1 class="marca">Now<span>Fit</span></h1><p class="sobre">Tu momento es ahora</p>
-    ${nubeLista() ? `<div class="semanas dos"><button data-a="modo-entrar" class="${modo === 'entrar' ? 'on' : ''}">Iniciar sesión</button>
+  acceso: () => {
+    const cuenta = nubeLista(), aparte = cuenta && (modo === 'olvido' || modo === 'nueva'), registro = !cuenta || modo === 'registro';
+    const subtitulo = modo === 'olvido' && cuenta ? 'Recuperar contraseña' : modo === 'nueva' && cuenta ? 'Nueva contraseña' : 'Tu momento es ahora';
+    const boton = !cuenta ? 'Empezar' : modo === 'registro' ? 'Crear cuenta' : modo === 'olvido' ? 'Enviar enlace' : modo === 'nueva' ? 'Guardar contraseña' : 'Entrar';
+    return `<div class="acceso"><div class="portada">${logo()}</div><h1 class="marca">Now<span>Fit</span></h1><p class="sobre">${subtitulo}</p>
+    ${cuenta && !aparte ? `<div class="semanas dos"><button data-a="modo-entrar" class="${modo === 'entrar' ? 'on' : ''}">Iniciar sesión</button>
       <button data-a="modo-registro" class="${modo === 'registro' ? 'on' : ''}">Registrarse</button></div>` : ''}
     <form id="form-cuenta">
-      ${!nubeLista() || modo === 'registro' ? '<label class="campo"><span>Nombre</span><input name="nombre" required maxlength="40" autocomplete="name"></label>' : ''}
-      ${nubeLista() ? `<label class="campo"><span>Correo</span><input name="correo" type="email" required autocomplete="email" autocapitalize="off"></label>
-      <label class="campo"><span>Contraseña</span><input name="clave" type="password" required minlength="8" autocomplete="${modo === 'registro' ? 'new-password' : 'current-password'}"></label>` : ''}
-      ${!nubeLista() || modo === 'registro' ? `<fieldset class="roles"><legend>Soy</legend>
+      ${registro ? '<label class="campo"><span>Nombre</span><input name="nombre" required maxlength="40" autocomplete="name"></label>' : ''}
+      ${cuenta && modo !== 'nueva' ? '<label class="campo"><span>Correo</span><input name="correo" type="email" required autocomplete="email" autocapitalize="off"></label>' : ''}
+      ${cuenta && !aparte ? `<label class="campo"><span>Contraseña</span><input name="clave" type="password" required minlength="8" autocomplete="${modo === 'registro' ? 'new-password' : 'current-password'}"></label>` : ''}
+      ${cuenta && modo === 'nueva' ? '<label class="campo"><span>Nueva contraseña</span><input name="clave" type="password" required minlength="8" autocomplete="new-password"></label>' : ''}
+      ${registro ? `<fieldset class="roles"><legend>Soy</legend>
         <label><input type="radio" name="rol" value="cliente" checked><span>Quiero entrenar</span></label>
         <label><input type="radio" name="rol" value="entrenador"><span>Soy preparador físico</span></label></fieldset>` : ''}
       <p class="aviso" id="aviso-cuenta" role="alert"></p>
-      <button class="wide pri" type="submit">${!nubeLista() ? 'Empezar' : modo === 'registro' ? 'Crear cuenta' : 'Entrar'}</button>
+      <button class="wide pri" type="submit">${boton}</button>
+      ${cuenta && modo === 'entrar' ? '<button type="button" class="enlace" data-a="modo-olvido">Olvidé mi contraseña</button>' : ''}
+      ${cuenta && modo === 'olvido' ? '<button type="button" class="enlace" data-a="modo-entrar">Volver</button>' : ''}
     </form>
-  </div>`,
+  </div>`;
+  },
 
   inicio: () => {
     const n = siguiente();
@@ -206,15 +226,15 @@ const vistas = {
     (rutina.dias.length ? listaDias(rutina, 'mia') : '<button class="wide" data-a="editar">Crear rutina</button>') +
     '<button class="wide" data-a="historial">Historial</button>',
 
-  clientes: () => volver('Preparador', 'inicio') + '<h1>Mis clientes</h1>' + (!usuario.local ? soloLocal : pantallaClientes()),
+  clientes: () => volver('Preparador', 'inicio') + '<h1>Mis clientes</h1>' + pantallaClientes(),
   cliente: () => pantallaCliente(),
 
-  preparador: () => volver('Conexión', 'inicio') + '<h1>Mi preparador</h1>' + (!usuario.local ? soloLocal : !nube.cliente ? `
+  preparador: () => volver('Conexión', 'inicio') + '<h1>Mi preparador</h1>' + (!nube.cliente ? `
     <label class="campo"><span>Código</span><input id="codigo" maxlength="6" autocapitalize="characters" autocorrect="off" autocomplete="off"></label>
     ${casillaRegistros(false)}
     <p class="aviso" id="aviso-codigo" role="alert"></p>
     <button class="wide pri" data-a="conectar">Conectar</button>` : `
-    <section class="card"><h2>Conectado</h2>
+    <section class="card"><h2>${esc(nube.cliente.preparador || 'Conectado')}</h2>
       ${casillaRegistros(nube.cliente.verRegistros)}</section>
     <button class="wide" data-a="desconectar">Desconectar</button>`),
 
@@ -395,6 +415,7 @@ function entrarComo(u) {
   usuario = u;
   localStorage.setItem('gym2.usuario', JSON.stringify(u));
   parar(); cargarDatos(); render(); animar(); scrollTo(0, 0);
+  sincronizar(true);
 }
 async function enviarAcceso(form) {
   const aviso = $('#aviso-cuenta'), boton = form.querySelector('[type="submit"]');
@@ -405,13 +426,24 @@ async function enviarAcceso(form) {
     const rol = d.rol === 'entrenador' ? 'entrenador' : 'cliente';
     return entrarComo({ id: 'local-' + rol, local: true, rol, nombre, correo: 'Sin cuenta: datos solo en este teléfono' });
   }
-  aviso.textContent = ''; boton.disabled = true;
+  aviso.textContent = ''; aviso.classList.remove('bien'); boton.disabled = true;
   try {
+    if (modo === 'olvido') {
+      await supabase('recover', { email: d.correo.trim() });
+      aviso.classList.add('bien'); aviso.textContent = 'Revisa tu correo.';
+      return;
+    }
+    if (modo === 'nueva') {
+      const u = await supabase('user', { password: d.clave }, recuperacion.token, 'PUT');
+      const sesion = { user: u, access_token: recuperacion.token, refresh_token: recuperacion.refresco };
+      recuperacion = null; modo = 'entrar';
+      return entrarComo(usuarioDesde(sesion));
+    }
     const r = modo === 'registro'
       ? await supabase('signup', { email: d.correo.trim(), password: d.clave, data: { nombre: d.nombre.trim(), rol: d.rol } })
       : await supabase('token?grant_type=password', { email: d.correo.trim(), password: d.clave });
     if (r.access_token) entrarComo(usuarioDesde(r));
-    else { modo = 'entrar'; render(); $('#aviso-cuenta').textContent = 'Te enviamos un correo para confirmar la cuenta.'; }
+    else { modo = 'entrar'; render(); $('#aviso-cuenta').classList.add('bien'); $('#aviso-cuenta').textContent = 'Revisa tu correo para confirmar la cuenta.'; }
   } catch (e) { aviso.textContent = mensajeError(e); }
   finally { boton.disabled = false; }
 }
@@ -424,9 +456,9 @@ const acciones = {
   clientes: () => {
     nube = leerNube(); destino = 'mia';
     if (usuario.local && !nube.codigo) { nube.codigo = crearCodigo(); guardarNube(nube); }
-    ir('clientes');
+    ir('clientes'); sincronizar(true);
   },
-  preparador: () => { nube = leerNube(); ir('preparador'); },
+  preparador: () => { nube = leerNube(); ir('preparador'); sincronizar(true); },
   ficha: () => { destino = 'mia'; ir('cliente'); },
   'cal-mes': b => {
     const m = new Date(cal.mes), paso = Number(b.dataset.d);
@@ -436,24 +468,45 @@ const acciones = {
   'cal-dia': b => { cal.dia = b.dataset.d; render(); entrarEnOrden(document.querySelectorAll('.calendario ~ *')); },
   'ver-cliente': b => { clienteSel = b.dataset.id; ir('cliente'); },
   'rutina-cliente': () => {
-    if (clienteSel === 'real') nube.rutina ||= { nombre: 'Rutina de ' + nube.cliente.nombre, dias: [] };
+    if (usuario.local) nube.rutina ||= { nombre: 'Rutina de ' + nube.cliente.nombre, dias: [] };
+    else clienteActual().rutina ||= { nombre: 'Rutina de ' + clienteActual().nombre, dias: [] };
     destino = 'cliente'; guardarNube(nube); ir('editar');
   },
-  conectar: () => {
+  conectar: async () => {
     const codigo = $('#codigo').value.trim().toUpperCase();
+    if (!usuario.local) {
+      const aviso = $('#aviso-codigo'), ver = $('#ver-registros').checked;
+      if (!/^[A-Z2-9]{6}$/.test(codigo)) { aviso.textContent = 'Escribe el código de 6 caracteres.'; return; }
+      aviso.textContent = '';
+      try {
+        const r = await conectarConCodigo(codigo, ver);
+        if (r === 'ok') { guardarNube(nube); return ir('preparador'); }
+        aviso.textContent = r === 'limite' ? 'Demasiados intentos. Prueba en una hora.' : r === 'no_existe' ? 'Ese código no existe.' : 'No se pudo conectar.';
+      } catch { aviso.textContent = 'Sin conexión. Revisa tu internet.'; }
+      return;
+    }
     if (!nube.codigo || codigo !== nube.codigo) { $('#aviso-codigo').textContent = 'Ese código no existe.'; return; }
     nube.cliente = { nombre: usuario.nombre, verRegistros: $('#ver-registros').checked };
     guardarNube(nube); ir('preparador');
   },
   desconectar: async () => {
     if (!await preguntar('¿Desconectarte de tu preparador?', 'Desconectar', true)) return;
+    if (!usuario.local) {
+      try { await dejarDePreparador(); } catch { return avisar('Sin conexión. Revisa tu internet.'); }
+    }
     nube.cliente = null; nube.rutina = null; nube.registros = []; guardarNube(nube); ir('preparador');
   }, seguir: () => ir('sesion'),
   'modo-entrar': () => { modo = 'entrar'; render(); },
   'modo-registro': () => { modo = 'registro'; render(); },
+  'modo-olvido': () => { modo = 'olvido'; render(); },
   salir: async () => {
     if (!await preguntar(...(usuario.local ? ['¿Salir de este perfil? Tus datos quedan guardados.', 'Salir'] : ['¿Cerrar sesión?', 'Cerrar sesión']))) return;
-    if (!usuario.local) supabase('logout', {}, usuario.token).catch(() => {});
+    if (!usuario.local) {
+      // lo guardado en la nube se borra del teléfono; si no hay internet se conserva para no perder cambios
+      const copiado = await sincronizar(true);
+      supabase('logout', {}, usuario.token).catch(() => {});
+      if (copiado) for (const k of Object.keys(localStorage)) if (k.startsWith(prefijo())) localStorage.removeItem(k);
+    }
     usuario = null; localStorage.removeItem('gym2.usuario'); modo = 'entrar';
     parar(); cargarDatos(); render(); animar(); scrollTo(0, 0);
   },
@@ -517,7 +570,8 @@ const acciones = {
     actual.records = recordsDe(actual, historial);
     historial.unshift(actual); save('historial', historial);
     nube = leerNube();
-    if (actual.asignada && nube.cliente?.verRegistros) { nube.registros.unshift(actual); guardarNube(nube); }
+    if (usuario.local) { if (actual.asignada && nube.cliente?.verRegistros) { nube.registros.unshift(actual); guardarNube(nube); } }
+    else entrenamientoTerminado(actual);
     ultimo = actual; actual = null; save('actual', null); parar(); ir('resumen');
   },
   descartar: async () => {
@@ -545,6 +599,7 @@ const acciones = {
     await despedida(b.closest('.card'), { transform: 'translateX(-40px)', opacity: 0 });
     const [fuera] = historial.splice(Number(b.dataset.i), 1); save('historial', historial);
     nube = leerNube(); nube.registros = nube.registros.filter(s => s.inicio !== fuera.inicio); guardarNube(nube);
+    entrenamientoBorrado(fuera.inicio);
     render();
   },
   't-menos': () => descansar(Math.max(0, (fin - Date.now()) / 1000 - 15), true),
@@ -601,10 +656,12 @@ document.addEventListener('change', ev => {
     nube.cliente.verRegistros = ev.target.checked;
     if (!ev.target.checked) nube.registros = [];
     guardarNube(nube);
+    if (!usuario.local) permitirRegistros(ev.target.checked).catch(() => avisar('No se pudo guardar. Revisa tu internet.'));
   }
   if (ev.target.dataset.r === 'unir') { ejercicios()[ev.target.dataset.i].unir = ev.target.checked; guardarRutina(); }
 });
 
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-render(); animar(); tick();
+render(); animar(); tick(); sincronizar(true);
+if (avisoInicial) $('#aviso-cuenta').textContent = avisoInicial;
