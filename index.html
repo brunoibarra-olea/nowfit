@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NowFit">
+<meta name="theme-color" content="#081a3e">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://i.ytimg.com; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://*.supabase.co https://cdn.jsdelivr.net; object-src 'none'; base-uri 'none'; form-action 'self'; manifest-src 'self'; worker-src 'self'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script src="tema.js"></script>
+<link rel="stylesheet" href="styles.css">
+<title>NowFit</title>
+</head>
+<body>
+<div id="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><linearGradient id="marca" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9ff5c"/><stop offset=".5" stop-color="#c6f432"/><stop offset="1" stop-color="#a8e61a"/></linearGradient>
+<mask id="corte" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="#fff"/><path d="M58.5 0 18 61H39L29 101 84 36H61L76 0Z" fill="#000"/></mask>
+<linearGradient id="grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="320" y2="0">
+  <stop offset="0" stop-color="#d9ff5c"/><stop offset=".5" stop-color="#c6f432"/><stop offset="1" stop-color="#a8e61a"/></linearGradient></svg>
+<main id="app"></main>
+<nav id="tabs" aria-label="Secciones" hidden></nav>
+<div id="timer" hidden>
+  <div class="reloj"><span id="anillo" aria-hidden="true"></span><strong id="time"></strong></div>
+  <p id="sigue"></p>
+  <button data-a="t-menos">−15</button>
+  <button data-a="t-mas">+15</button>
+  <button data-a="t-fin">Saltar</button>
+  <button data-a="t-min" class="minimizar">Minimizar</button>
+</div>
+<div id="bienvenida" aria-hidden="true"><img src="icon-180.png" alt=""><b>NowFit</b></div>
+<script src="config.js"></script>
+<script src="cuenta.js"></script>
+<script src="conexion.js"></script>
+<script src="movimiento.js"></script>
+<script src="marca.js"></script>
+<script src="hojas.js"></script>
+<script src="musculos.js"></script>
+<script src="videos.js"></script>
+<script src="enfoque.js"></script>
+<script src="cardio.js"></script>
+<script src="logros.js"></script>
+<script src="historia.js"></script>
+<script src="clientes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
