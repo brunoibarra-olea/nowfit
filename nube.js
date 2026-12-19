@@ -221,5 +221,8 @@ async function sincronizar(forzar = false) {
   if (bien && !editando() && antes !== JSON.stringify([rutina, historial, nube])) render();
   return bien;
 }
-addEventListener('online', () => sincronizar(true));
-document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });
+// se activan al terminar de cargar: antes, app.js todavía no definió «usuario»
+addEventListener('load', () => {
+  addEventListener('online', () => sincronizar(true));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });
+});
